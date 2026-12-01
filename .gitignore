@@ -1,0 +1,12 @@
+# Captures stay local.
+/recordings/*
+!/recordings/.gitignore
+
+# GNU Radio Companion-generated Python runners.
+/sdr_spectrum_analyzer.py
+/fm_broadcast_flowgraph.py
+/sdr_vhf_receiver.py
+/sdr_uhf_monitor.py
+
+# Python bytecode.
+__pycache__/

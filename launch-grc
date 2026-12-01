@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -eq 0 ]; then
+    project=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+    set -- "$project/02_fm_broadcast_receiver.grc"
+fi
+
+# Use Jammy's NumPy and audio backend without changing the user's Python or audio setup.
+unset PYTHONPATH
+export PYTHONNOUSERSITE=1 GR_CONF_AUDIO_AUDIO_MODULE=alsa
+export GR_CONF_GRC_XTERM_EXECUTABLE=/usr/bin/x-terminal-emulator
+exec /usr/bin/gnuradio-companion "$@"

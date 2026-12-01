@@ -1,0 +1,449 @@
+options:
+  parameters:
+    id: sdr_vhf_receiver
+    title: VHF Narrowband Receiver
+    description: Narrowband FM monitoring and raw IQ capture near 145 MHz.
+    output_language: python
+    generate_options: qt_gui
+  states:
+    coordinate:
+    - 16
+    - 16
+    rotation: 0
+    state: enabled
+blocks:
+- name: center_mhz
+  id: variable_qtgui_range
+  parameters:
+    label: Tune (MHz)
+    value: '145'
+    start: '130'
+    stop: '174'
+    step: '0.001'
+    gui_hint: 0,0
+    rangeType: float
+    widget: counter_slider
+  states:
+    coordinate:
+    - 16
+    - 112
+    rotation: 0
+    state: enabled
+- name: rf_gain
+  id: variable_qtgui_range
+  parameters:
+    label: RF gain (dB)
+    value: '28'
+    start: '0'
+    stop: '49.6'
+    step: '0.1'
+    gui_hint: 0,1
+    rangeType: float
+    widget: counter_slider
+  states:
+    coordinate:
+    - 225
+    - 112
+    rotation: 0
+    state: enabled
+- name: center_hz
+  id: variable
+  parameters:
+    value: round(center_mhz * 1e6)
+  states:
+    coordinate:
+    - 225
+    - 16
+    rotation: 0
+    state: enabled
+- name: volume
+  id: variable_qtgui_range
+  parameters:
+    label: Volume
+    value: '0.25'
+    start: '0'
+    stop: '1'
+    step: '0.01'
+    gui_hint: 1,0
+    rangeType: float
+    widget: counter_slider
+  states:
+    coordinate:
+    - 440
+    - 112
+    rotation: 0
+    state: enabled
+- name: audio_rate
+  id: variable
+  parameters:
+    value: '48000'
+  states:
+    coordinate:
+    - 440
+    - 16
+    rotation: 0
+    state: enabled
+- name: channel_bw_khz
+  id: variable_qtgui_range
+  parameters:
+    label: Channel bandwidth (kHz)
+    value: '12.5'
+    start: '6'
+    stop: '25'
+    step: '0.5'
+    gui_hint: 1,1
+    rangeType: float
+    widget: counter_slider
+  states:
+    coordinate:
+    - 650
+    - 112
+    rotation: 0
+    state: enabled
+- name: squelch_db
+  id: variable_qtgui_range
+  parameters:
+    label: Squelch (relative dB)
+    value: '-45'
+    start: '-100'
+    stop: '0'
+    step: '1'
+    gui_hint: 2,0
+    rangeType: float
+    widget: counter_slider
+  states:
+    coordinate:
+    - 16
+    - 208
+    rotation: 0
+    state: enabled
+- name: samp_rate
+  id: variable
+  parameters:
+    value: '2400000'
+  states:
+    coordinate:
+    - 630
+    - 16
+    rotation: 0
+    state: enabled
+- name: rf_decim
+  id: variable
+  parameters:
+    value: '5'
+  states:
+    coordinate:
+    - 785
+    - 16
+    rotation: 0
+    state: enabled
+- name: if_rate
+  id: variable
+  parameters:
+    value: samp_rate // rf_decim
+  states:
+    coordinate:
+    - 950
+    - 16
+    rotation: 0
+    state: enabled
+- name: channel_decim
+  id: variable
+  parameters:
+    value: '5'
+  states:
+    coordinate:
+    - 1125
+    - 16
+    rotation: 0
+    state: enabled
+- name: channel_rate
+  id: variable
+  parameters:
+    value: if_rate // channel_decim
+  states:
+    coordinate:
+    - 1295
+    - 16
+    rotation: 0
+    state: enabled
+- name: capture_paths
+  id: import
+  parameters:
+    imports: 'from pathlib import Path
+
+      from time import time_ns'
+  states:
+    coordinate:
+    - 895
+    - 112
+    rotation: 0
+    state: enabled
+- name: capture_stem
+  id: variable
+  parameters:
+    value: str(Path.home() / 'SDR' / 'recordings' / ('vhf-' + str(time_ns())))
+  states:
+    coordinate:
+    - 595
+    - 208
+    rotation: 0
+    state: enabled
+- name: hardware_rx
+  id: rtlsdr_source
+  parameters:
+    type: fc32
+    args: rtl=0
+    sync: none
+    sample_rate: samp_rate
+    freq0: center_hz
+    gain0: rf_gain
+    comment: Hardware boundary. Outputs a single complex float IQ stream.
+  states:
+    coordinate:
+    - 16
+    - 320
+    rotation: 0
+    state: enabled
+- name: rf_spectrum
+  id: qtgui_freq_sink_x
+  parameters:
+    name: RF spectrum
+    fftsize: '2048'
+    fc: center_hz
+    bw: samp_rate
+    ymin: '-100'
+    ymax: '0'
+    legend: 'False'
+    grid: 'True'
+    gui_hint: 4,0,1,2
+  states:
+    coordinate:
+    - 670
+    - 245
+    rotation: 0
+    state: enabled
+- name: rf_waterfall
+  id: qtgui_waterfall_sink_x
+  parameters:
+    name: RF waterfall
+    fftsize: '2048'
+    fc: center_hz
+    bw: samp_rate
+    int_min: '-100'
+    int_max: '-25'
+    legend: 'False'
+    gui_hint: 5,0,1,2
+  states:
+    coordinate:
+    - 670
+    - 345
+    rotation: 0
+    state: enabled
+- name: rf_decimator
+  id: low_pass_filter
+  parameters:
+    type: fir_filter_ccf
+    decim: rf_decim
+    samp_rate: samp_rate
+    cutoff_freq: '180000'
+    width: '50000'
+  states:
+    coordinate:
+    - 215
+    - 500
+    rotation: 0
+    state: enabled
+- name: channel_iq
+  id: low_pass_filter
+  parameters:
+    type: fir_filter_ccf
+    decim: channel_decim
+    samp_rate: if_rate
+    cutoff_freq: channel_bw_khz * 500
+    width: '3000'
+    comment: 96 kS/s complex baseband. Branch here for a future packet demodulator.
+  states:
+    coordinate:
+    - 425
+    - 500
+    rotation: 0
+    state: enabled
+- name: channel_squelch
+  id: analog_pwr_squelch_xx
+  parameters:
+    type: complex
+    threshold: squelch_db
+    alpha: '0.001'
+    ramp: '64'
+    gate: 'False'
+  states:
+    coordinate:
+    - 670
+    - 500
+    rotation: 0
+    state: enabled
+- name: voice_demod
+  id: analog_nbfm_rx
+  parameters:
+    quad_rate: channel_rate
+    audio_rate: audio_rate
+    max_dev: '2500'
+  states:
+    coordinate:
+    - 885
+    - 500
+    rotation: 0
+    state: enabled
+- name: listen_gain
+  id: blocks_multiply_const_xx
+  parameters:
+    type: float
+    const: volume
+  states:
+    coordinate:
+    - 1085
+    - 500
+    rotation: 0
+    state: enabled
+- name: desktop_audio
+  id: audio_sink
+  parameters:
+    samp_rate: audio_rate
+    device_name: pulse
+    ok_to_block: 'False'
+  states:
+    coordinate:
+    - 1270
+    - 500
+    rotation: 0
+    state: enabled
+- name: iq_enabled
+  id: variable_qtgui_chooser
+  parameters:
+    label: IQ recording
+    type: int
+    num_opts: '0'
+    options: '[0, 1]'
+    labels: '[''Off'', ''Record'']'
+    value: '0'
+    gui_hint: 2,1
+  states:
+    coordinate:
+    - 205
+    - 208
+    rotation: 0
+    state: enabled
+- name: iq_gate
+  id: blocks_copy
+  parameters:
+    type: complex
+    enabled: bool(iq_enabled)
+  states:
+    coordinate:
+    - 215
+    - 362
+    rotation: 0
+    state: enabled
+- name: iq_file
+  id: blocks_file_sink
+  parameters:
+    file: capture_stem + '.cf32'
+    type: complex
+  states:
+    coordinate:
+    - 405
+    - 362
+    rotation: 0
+    state: enabled
+- name: audio_enabled
+  id: variable_qtgui_chooser
+  parameters:
+    label: Audio recording
+    type: int
+    num_opts: '0'
+    options: '[0, 1]'
+    labels: '[''Off'', ''Record'']'
+    value: '0'
+    gui_hint: 3,0,1,2
+  states:
+    coordinate:
+    - 410
+    - 208
+    rotation: 0
+    state: enabled
+- name: audio_gate
+  id: blocks_copy
+  parameters:
+    type: float
+    enabled: bool(audio_enabled)
+  states:
+    coordinate:
+    - 1090
+    - 665
+    rotation: 0
+    state: enabled
+- name: audio_file
+  id: blocks_wavfile_sink
+  parameters:
+    file: capture_stem + '.wav'
+    samp_rate: audio_rate
+    format: FORMAT_WAV
+  states:
+    coordinate:
+    - 1280
+    - 665
+    rotation: 0
+    state: enabled
+connections:
+- - hardware_rx
+  - '0'
+  - rf_spectrum
+  - '0'
+- - hardware_rx
+  - '0'
+  - rf_waterfall
+  - '0'
+- - hardware_rx
+  - '0'
+  - rf_decimator
+  - '0'
+- - rf_decimator
+  - '0'
+  - channel_iq
+  - '0'
+- - channel_iq
+  - '0'
+  - channel_squelch
+  - '0'
+- - channel_squelch
+  - '0'
+  - voice_demod
+  - '0'
+- - voice_demod
+  - '0'
+  - listen_gain
+  - '0'
+- - listen_gain
+  - '0'
+  - desktop_audio
+  - '0'
+- - hardware_rx
+  - '0'
+  - iq_gate
+  - '0'
+- - iq_gate
+  - '0'
+  - iq_file
+  - '0'
+- - voice_demod
+  - '0'
+  - audio_gate
+  - '0'
+- - audio_gate
+  - '0'
+  - audio_file
+  - '0'
+metadata:
+  file_format: 1
+  grc_version: 3.10.1.1

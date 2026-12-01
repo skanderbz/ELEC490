@@ -1,0 +1,282 @@
+options:
+  parameters:
+    id: fm_broadcast_flowgraph
+    title: FM Broadcast Receiver
+    description: Mono wideband FM with offset tuning and 48 kHz desktop audio.
+    output_language: python
+    generate_options: qt_gui
+  states:
+    coordinate:
+    - 16
+    - 16
+    rotation: 0
+    state: enabled
+blocks:
+- name: center_mhz
+  id: variable_qtgui_range
+  parameters:
+    label: Tune (MHz)
+    value: '105.7'
+    start: '88'
+    stop: '150'
+    step: '0.001'
+    gui_hint: 0,0
+    rangeType: float
+    widget: counter_slider
+  states:
+    coordinate:
+    - 16
+    - 112
+    rotation: 0
+    state: enabled
+- name: rf_gain
+  id: variable_qtgui_range
+  parameters:
+    label: RF gain (dB)
+    value: '19.7'
+    start: '0'
+    stop: '49.6'
+    step: '0.1'
+    gui_hint: 0,1
+    rangeType: float
+    widget: counter_slider
+  states:
+    coordinate:
+    - 225
+    - 112
+    rotation: 0
+    state: enabled
+- name: center_hz
+  id: variable
+  parameters:
+    value: round(center_mhz * 1e6)
+  states:
+    coordinate:
+    - 225
+    - 16
+    rotation: 0
+    state: enabled
+- name: volume
+  id: variable_qtgui_range
+  parameters:
+    label: Volume
+    value: '0.22'
+    start: '0'
+    stop: '1'
+    step: '0.01'
+    gui_hint: 1,0
+    rangeType: float
+    widget: counter_slider
+  states:
+    coordinate:
+    - 440
+    - 112
+    rotation: 0
+    state: enabled
+- name: audio_rate
+  id: variable
+  parameters:
+    value: '48000'
+  states:
+    coordinate:
+    - 440
+    - 16
+    rotation: 0
+    state: enabled
+- name: samp_rate
+  id: variable
+  parameters:
+    value: '2400000'
+  states:
+    coordinate:
+    - 630
+    - 16
+    rotation: 0
+    state: enabled
+- name: wfm_decim
+  id: variable
+  parameters:
+    value: '10'
+  states:
+    coordinate:
+    - 785
+    - 16
+    rotation: 0
+    state: enabled
+- name: wfm_rate
+  id: variable
+  parameters:
+    value: samp_rate // wfm_decim
+  states:
+    coordinate:
+    - 950
+    - 16
+    rotation: 0
+    state: enabled
+- name: lo_offset
+  id: variable
+  parameters:
+    value: '250000'
+  states:
+    coordinate:
+    - 650
+    - 112
+    rotation: 0
+    state: enabled
+- name: lo_hz
+  id: variable
+  parameters:
+    value: center_hz + lo_offset
+  states:
+    coordinate:
+    - 835
+    - 112
+    rotation: 0
+    state: enabled
+- name: hardware_rx
+  id: rtlsdr_source
+  parameters:
+    type: fc32
+    args: rtl=0
+    sync: none
+    sample_rate: samp_rate
+    freq0: lo_hz
+    gain0: rf_gain
+    comment: Hardware boundary. Outputs a single complex float IQ stream.
+  states:
+    coordinate:
+    - 16
+    - 320
+    rotation: 0
+    state: enabled
+- name: rf_spectrum
+  id: qtgui_freq_sink_x
+  parameters:
+    name: RF spectrum
+    fftsize: '2048'
+    fc: lo_hz
+    bw: samp_rate
+    ymin: '-100'
+    ymax: '0'
+    legend: 'False'
+    grid: 'True'
+    gui_hint: 2,0,1,2
+  states:
+    coordinate:
+    - 480
+    - 245
+    rotation: 0
+    state: enabled
+- name: rf_waterfall
+  id: qtgui_waterfall_sink_x
+  parameters:
+    name: RF waterfall
+    fftsize: '2048'
+    fc: lo_hz
+    bw: samp_rate
+    int_min: '-100'
+    int_max: '-25'
+    legend: 'False'
+    gui_hint: 3,0,1,2
+  states:
+    coordinate:
+    - 480
+    - 345
+    rotation: 0
+    state: enabled
+- name: broadcast_channel
+  id: freq_xlating_fir_filter_xxx
+  parameters:
+    type: ccf
+    decim: wfm_decim
+    samp_rate: samp_rate
+    center_freq: -lo_offset
+    taps: firdes.low_pass(1, samp_rate, 100e3, 16e3, window.WIN_HAMMING)
+    comment: Shift the station to DC and reject the hardware DC spur before decimation.
+  states:
+    coordinate:
+    - 215
+    - 500
+    rotation: 0
+    state: enabled
+- name: broadcast_demod
+  id: analog_wfm_rcv
+  parameters:
+    quad_rate: wfm_rate
+    audio_decimation: wfm_rate // audio_rate
+  states:
+    coordinate:
+    - 495
+    - 500
+    rotation: 0
+    state: enabled
+- name: mono_audio_filter
+  id: low_pass_filter
+  parameters:
+    type: fir_filter_fff
+    decim: '1'
+    samp_rate: audio_rate
+    cutoff_freq: '15000'
+    width: '2500'
+    comment: Suppress the 19 kHz stereo pilot in mono audio.
+  states:
+    coordinate:
+    - 710
+    - 500
+    rotation: 0
+    state: enabled
+- name: listen_gain
+  id: blocks_multiply_const_xx
+  parameters:
+    type: float
+    const: volume
+  states:
+    coordinate:
+    - 905
+    - 500
+    rotation: 0
+    state: enabled
+- name: desktop_audio
+  id: audio_sink
+  parameters:
+    samp_rate: audio_rate
+    device_name: pulse
+    ok_to_block: 'False'
+  states:
+    coordinate:
+    - 1090
+    - 500
+    rotation: 0
+    state: enabled
+connections:
+- - hardware_rx
+  - '0'
+  - rf_spectrum
+  - '0'
+- - hardware_rx
+  - '0'
+  - rf_waterfall
+  - '0'
+- - hardware_rx
+  - '0'
+  - broadcast_channel
+  - '0'
+- - broadcast_channel
+  - '0'
+  - broadcast_demod
+  - '0'
+- - broadcast_demod
+  - '0'
+  - mono_audio_filter
+  - '0'
+- - mono_audio_filter
+  - '0'
+  - listen_gain
+  - '0'
+- - listen_gain
+  - '0'
+  - desktop_audio
+  - '0'
+metadata:
+  file_format: 1
+  grc_version: 3.10.1.1

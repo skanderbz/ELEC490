@@ -1,0 +1,157 @@
+options:
+  parameters:
+    id: sdr_spectrum_analyzer
+    title: SDR Spectrum Analyzer
+    description: Inspect RF spectrum, waterfall and complex time-domain samples.
+    output_language: python
+    generate_options: qt_gui
+  states:
+    coordinate:
+    - 16
+    - 16
+    rotation: 0
+    state: enabled
+blocks:
+- name: center_mhz
+  id: variable_qtgui_range
+  parameters:
+    label: Tune (MHz)
+    value: '100.1'
+    start: '24'
+    stop: '1700'
+    step: '0.001'
+    gui_hint: 0,0
+    rangeType: float
+    widget: counter_slider
+  states:
+    coordinate:
+    - 16
+    - 112
+    rotation: 0
+    state: enabled
+- name: rf_gain
+  id: variable_qtgui_range
+  parameters:
+    label: RF gain (dB)
+    value: '28'
+    start: '0'
+    stop: '49.6'
+    step: '0.1'
+    gui_hint: 0,1
+    rangeType: float
+    widget: counter_slider
+  states:
+    coordinate:
+    - 225
+    - 112
+    rotation: 0
+    state: enabled
+- name: center_hz
+  id: variable
+  parameters:
+    value: round(center_mhz * 1e6)
+  states:
+    coordinate:
+    - 225
+    - 16
+    rotation: 0
+    state: enabled
+- name: samp_rate
+  id: variable_qtgui_chooser
+  parameters:
+    label: Sample rate
+    type: int
+    num_opts: '0'
+    options: '[1024000, 1920000, 2400000, 2560000]'
+    labels: '[''1.024 MS/s'', ''1.92 MS/s'', ''2.4 MS/s'', ''2.56 MS/s'']'
+    value: '2400000'
+    gui_hint: 1,0,1,2
+  states:
+    coordinate:
+    - 440
+    - 112
+    rotation: 0
+    state: enabled
+- name: hardware_rx
+  id: rtlsdr_source
+  parameters:
+    type: fc32
+    args: rtl=0
+    sync: none
+    sample_rate: samp_rate
+    freq0: center_hz
+    gain0: rf_gain
+    comment: Hardware boundary. Outputs a single complex float IQ stream.
+  states:
+    coordinate:
+    - 16
+    - 320
+    rotation: 0
+    state: enabled
+- name: rf_spectrum
+  id: qtgui_freq_sink_x
+  parameters:
+    name: RF spectrum
+    fftsize: '2048'
+    fc: center_hz
+    bw: samp_rate
+    ymin: '-100'
+    ymax: '0'
+    legend: 'False'
+    grid: 'True'
+    gui_hint: 2,0,1,2
+  states:
+    coordinate:
+    - 420
+    - 245
+    rotation: 0
+    state: enabled
+- name: rf_waterfall
+  id: qtgui_waterfall_sink_x
+  parameters:
+    name: RF waterfall
+    fftsize: '2048'
+    fc: center_hz
+    bw: samp_rate
+    int_min: '-100'
+    int_max: '-25'
+    legend: 'False'
+    gui_hint: 3,0,1,2
+  states:
+    coordinate:
+    - 420
+    - 345
+    rotation: 0
+    state: enabled
+- name: iq_time
+  id: qtgui_time_sink_x
+  parameters:
+    name: Time-domain IQ
+    size: '512'
+    srate: samp_rate
+    label1: I
+    label2: Q
+    autoscale: 'True'
+    gui_hint: 4,0,1,2
+  states:
+    coordinate:
+    - 420
+    - 445
+    rotation: 0
+    state: enabled
+connections:
+- - hardware_rx
+  - '0'
+  - rf_spectrum
+  - '0'
+- - hardware_rx
+  - '0'
+  - rf_waterfall
+  - '0'
+- - hardware_rx
+  - '0'
+  - iq_time
+  - '0'
+metadata:
+  file_format: 1
+  grc_version: 3.10.1.1
